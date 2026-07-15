@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Genomics Storage Estimator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+        }
+        .card {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+        .input-group label {
+            display: block;
+            font-size: 0.875rem;
+            font-weight: 500;
+            color: #475569;
+            margin-bottom: 0.5rem;
+        }
+        .input-field {
+            width: 100%;
+            padding: 0.625rem;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            font-size: 1rem;
+            color: #1e293b;
+            transition: all 0.2s;
+        }
+        .input-field:focus {
+            outline: none;
+            border-color: #3b82f6;
+            ring: 2px solid #3b82f6;
+        }
+        .result-highlight {
+            background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8 flex items-center justify-center min-h-screen">
+
+    <div class="max-w-4xl w-full">
+        <!-- Header -->
+        <div class="mb-8 text-center">
+            <h1 class="text-3xl font-bold text-slate-900 mb-2">Genomics Storage Estimator</h1>
+            <p class="text-slate-500">Calculate multi-year storage requirements based on run frequency and data types.</p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <!-- Left Column: Inputs -->
+            <div class="lg:col-span-2 space-y-6">
+                
+                <!-- Operational Parameters -->
+                <div class="card p-6">
+                    <h2 class="text-lg font-semibold mb-4 flex items-center gap-2">
+                        <svg class="w-5 h-5 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                        Operational Throughput
+                    </h2>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="input-group">
+                            <label>Runs per Day</label>
+                            <input type="number" id="runsPerDay" value="1" step="0.5" class="input-field" oninput="calculate()">
+                        </div>
+                        <div class="input-group">
+                            <label>Days per Week</label>
+                            <input type="number" id="daysPerWeek" value="2" step="0.5" class="input-field" oninput="calculate()">
+                        </div>
+                        <div class="input-group">
+                            <label>Weeks per Year</label>
+                            <input type="number" id="weeksPerYear" value="45" class="input-field" oninput="calculate()">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Template Selection -->
+                <div class="card p-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-lg font-semibold flex items-center gap-2">
+                            <svg class="w-5 h-5 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                            Storage Configuration
+                        </h2>
+                        <div class="flex bg-slate-100 p-1 rounded-lg">
+                            <button onclick="setRunType('1h')" id="btn1h" class="px-3 py-1 text-sm font-medium rounded-md transition-colors">1h Run</button>
+                            <button onclick="setRunType('4h')" id="btn4h" class="px-3 py-1 text-sm font-medium rounded-md transition-colors bg-white shadow-sm text-blue-600">4h Run</button>
+                        </div>
+                    </div>
+
+                    <div class="space-y-3">
+                        <label class="block text-sm font-medium text-slate-600">Selection of storage template</label>
+                        <select id="template" class="input-field mb-4" onchange="calculate()">
+                            <option value="raw">Raw RDB</option>
+                            <option value="fastq">Basecall FASTQ</option>
+                            <option value="consensus">Intra-Consensus RDB</option>
+                            <option value="bam">BAM</option>
+                            <option value="cram" selected>CRAM</option>
+                        </select>
+                        
+                        <div class="input-group">
+                            <label>Data Retention (Months)</label>
+                            <input type="number" id="retention" value="12" min="1" class="input-field" oninput="calculate()">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column: Results -->
+            <div class="space-y-6">
+                <div class="card result-highlight p-8 text-white h-full flex flex-col justify-center">
+                    <p class="text-slate-400 text-sm font-medium uppercase tracking-wider mb-2">Total Estimated Storage</p>
+                    <div class="flex items-baseline gap-2 mb-1">
+                        <span id="totalDisplay" class="text-5xl font-bold">540</span>
+                        <span class="text-2xl font-light text-slate-300">TiB</span>
+                    </div>
+                    <p id="totalPibDisplay" class="text-slate-400 text-sm mb-6">≈ 0.53 PiB</p>
+                    
+                    <div class="border-t border-slate-700 pt-6 space-y-4">
+                        <div class="flex justify-between text-sm">
+                            <span class="text-slate-400">Template Size:</span>
+                            <span id="singleRunDisplay" class="font-medium text-slate-200">0.6 TiB</span>
+                        </div>
+                        <div class="flex justify-between text-sm">
+                            <span class="text-slate-400">Annual Generation:</span>
+                            <span id="annualDisplay" class="font-medium text-slate-200">540 TiB / yr</span>
+                        </div>
+                        <div class="flex justify-between text-sm">
+                            <span class="text-slate-400">Total Runs / Yr:</span>
+                            <span id="runsPerYearDisplay" class="font-medium text-slate-200">900</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer Note -->
+        <div class="mt-8 text-center text-xs text-slate-400">
+            * Estimates based on 16 - >30x SBX-D Germline samples per run. Actual results may vary based on sample complexity and instrument settings.
+        </div>
+    </div>
+
+    <script>
+        // Data from the provided algorithm
+        const dataMap = {
+            '1h': {
+                'raw': 1.9,
+                'fastq': 1.6,
+                'consensus': 0.9,
+                'bam': 0.56, // Calculated ratio based on 4h: 1.35 * (1.9/4.6) approx
+                'cram': 0.25  // Calculated ratio
+            },
+            '4h': {
+                'raw': 4.6,
+                'fastq': 3.9,
+                'consensus': 2.2,
+                'bam': 1.35,
+                'cram': 0.6
+            }
+        };
+
+        let currentRunType = '4h';
+
+        function setRunType(type) {
+            currentRunType = type;
+            const btn1h = document.getElementById('btn1h');
+            const btn4h = document.getElementById('btn4h');
+            
+            if (type === '1h') {
+                btn1h.classList.add('bg-white', 'shadow-sm', 'text-blue-600');
+                btn4h.classList.remove('bg-white', 'shadow-sm', 'text-blue-600');
+            } else {
+                btn4h.classList.add('bg-white', 'shadow-sm', 'text-blue-600');
+                btn1h.classList.remove('bg-white', 'shadow-sm', 'text-blue-600');
+            }
+            calculate();
+        }
+
+        function calculate() {
+            const runsPerDay = parseFloat(document.getElementById('runsPerDay').value) || 0;
+            const daysPerWeek = parseFloat(document.getElementById('daysPerWeek').value) || 0;
+            const weeksPerYear = parseFloat(document.getElementById('weeksPerYear').value) || 0;
+            const retentionMonths = parseFloat(document.getElementById('retention').value) || 0;
+            const template = document.getElementById('template').value;
+
+            // Get template size
+            const templateSize = dataMap[currentRunType][template];
+            
+            // Logic
+            const totalRunsPerYear = runsPerDay * daysPerWeek * weeksPerYear;
+            const annualStorage = totalRunsPerYear * templateSize;
+            
+            // Convert retention months to fraction of a year
+            const totalStorage = (annualStorage / 12) * retentionMonths;
+
+            // Update UI
+            document.getElementById('totalDisplay').textContent = totalStorage.toLocaleString(undefined, { maximumFractionDigits: 1 });
+            document.getElementById('totalPibDisplay').textContent = `≈ ${(totalStorage / 1024).toFixed(2)} PiB`;
+            
+            document.getElementById('singleRunDisplay').textContent = `${templateSize.toFixed(2)} TiB`;
+            document.getElementById('annualDisplay').textContent = `${annualStorage.toLocaleString(undefined, { maximumFractionDigits: 1 })} TiB / yr`;
+            document.getElementById('runsPerYearDisplay').textContent = totalRunsPerYear.toLocaleString();
+        }
+
+        // Initialize
+        window.onload = calculate;
+    </script>
+</body>
+</html>
